@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
+  ChevronUp,
   Eye,
   FileText,
   Loader2,
@@ -179,6 +181,7 @@ export function InvoiceForm({
   );
 
   // AI Description Generator modal/inline state
+  const [expandedItemIdx, setExpandedItemIdx] = useState<number | null>(0);
   const [descHelperIdx, setDescHelperIdx] = useState<number | null>(null);
   const [descDraft, setDescDraft] = useState("");
   const [descLoading, setDescLoading] = useState(false);
@@ -463,22 +466,32 @@ export function InvoiceForm({
   };
 
   const addItem = () => {
-    setItems((prev) => [
-      ...prev,
-      {
-        description: "",
-        hsn_sac_code: "",
-        quantity: 1,
-        unit_price: 0,
-        discount_percent: 0,
-        gst_rate: business.default_gst_rate ?? 18,
-      },
-    ]);
+    setItems((prev) => {
+      const next = [
+        ...prev,
+        {
+          description: "",
+          hsn_sac_code: "",
+          quantity: 1,
+          unit_price: 0,
+          discount_percent: 0,
+          gst_rate: business.default_gst_rate ?? 18,
+        },
+      ];
+      setExpandedItemIdx(next.length - 1);
+      return next;
+    });
   };
 
   const removeItem = (idx: number) => {
     if (items.length <= 1) return;
     setItems((prev) => prev.filter((_, i) => i !== idx));
+    setExpandedItemIdx((cur) => {
+      if (cur === null) return null;
+      if (cur === idx) return Math.max(0, idx - 1);
+      if (cur > idx) return cur - 1;
+      return cur;
+    });
   };
 
   const previewInvoiceObject: Invoice = {
@@ -919,12 +932,72 @@ export function InvoiceForm({
                 </Button>
               </div>
             </CardHeader>
-            <CardContent className="space-y-4">
-              {items.map((item, idx) => (
+            <CardContent className="space-y-3">
+              {items.map((item, idx) => {
+                const isExpanded = expandedItemIdx === idx;
+                const lineCalc = totals.items[idx];
+                if (!isExpanded) {
+                  return (
+                    <div
+                      key={idx}
+                      onClick={() => setExpandedItemIdx(idx)}
+                      className="rounded-2xl border border-slate-200 bg-white hover:border-[#2563EB]/50 px-4 py-3 flex items-center justify-between gap-3 cursor-pointer transition-colors"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-slate-400">
+                            #{idx + 1}
+                          </span>
+                          <span className="text-sm font-semibold text-[#0F172A] truncate">
+                            {item.description.trim() || "Untitled Item"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Qty {item.quantity} × {formatCurrency(item.unit_price)}
+                          {taxType !== "none" ? ` · GST ${item.gst_rate}%` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-sm font-bold text-[#2563EB]">
+                          {formatCurrency(lineCalc?.line_total ?? 0)}
+                        </span>
+                        <ChevronDown className="h-4 w-4 text-slate-400" />
+                        {items.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeItem(idx);
+                            }}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                            title="Remove item"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
                 <div
                   key={idx}
-                  className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-3"
+                  className="rounded-2xl border border-blue-200/80 bg-slate-50/50 p-4 space-y-3"
                 >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">
+                      Item #{idx + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedItemIdx(null)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                    >
+                      Collapse
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 relative">
                       <div className="flex items-center justify-between mb-1">
@@ -1161,7 +1234,8 @@ export function InvoiceForm({
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </CardContent>
           </Card>
 
