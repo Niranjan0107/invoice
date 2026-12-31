@@ -919,18 +919,12 @@ export function InvoiceForm({
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-3 gap-2">
               <CardTitle>Products & Services</CardTitle>
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/products"
-                  className="text-xs font-semibold text-[#2563EB] hover:underline"
-                >
-                  Manage Catalog
-                </Link>
-                <Button type="button" size="sm" variant="outline" onClick={addItem}>
-                  <Plus className="h-4 w-4" />
-                  Add Item
-                </Button>
-              </div>
+              <Link
+                href="/products"
+                className="text-xs font-semibold text-[#2563EB] hover:underline"
+              >
+                Manage Catalog
+              </Link>
             </CardHeader>
             <CardContent className="space-y-3">
               {items.map((item, idx) => {
@@ -1236,6 +1230,16 @@ export function InvoiceForm({
                 </div>
                 );
               })}
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={addItem}
+                className="w-full border-dashed border-slate-300 text-[#2563EB] hover:bg-blue-50/50 hover:border-[#2563EB]"
+              >
+                <Plus className="h-4 w-4" />
+                Add New Item
+              </Button>
             </CardContent>
           </Card>
 
