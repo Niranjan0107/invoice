@@ -18,6 +18,7 @@ import {
 } from "@/lib/demo-data";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { calculateInvoiceTotals } from "@/lib/invoice-math";
+import { buildInvoiceEditSummary } from "@/lib/invoice-history";
 
 interface AppDataContextValue {
   isDemo: boolean;
@@ -488,7 +489,18 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
               details:
                 payload.deleted_at === null
                   ? "Restored from Deleted"
-                  : "Invoice updated",
+                  : buildInvoiceEditSummary(existing, {
+                      status: payload.status as string | undefined,
+                      invoice_date: payload.invoice_date as string | undefined,
+                      due_date: payload.due_date as string | undefined,
+                      tax_type: payload.tax_type as string | undefined,
+                      template_slug: payload.template_slug as string | undefined,
+                      grand_total: payload.items ? totals.grand_total : undefined,
+                      customer_name: (payload.customer_snapshot as Invoice["customer_snapshot"] | undefined)?.name,
+                      items_count: Array.isArray(payload.items) ? payload.items.length : undefined,
+                      existing_items_count: existing.items?.length,
+                      notes: payload.notes as string | undefined,
+                    }),
             },
           ],
           updated_at: now,

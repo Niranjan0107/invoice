@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { calculateInvoiceTotals } from "@/lib/invoice-math";
+import { buildInvoiceEditSummary } from "@/lib/invoice-history";
 
 export async function GET(
   _request: Request,
@@ -57,7 +58,7 @@ export async function PUT(
 
   const { data: existing } = await supabase
     .from("invoices")
-    .select("*")
+    .select("*, items:invoice_items(id)")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -91,17 +92,32 @@ export async function PUT(
       : body.template_slug && !body.items
       ? "layout_updated"
       : "edited";
+  const editDetails =
+    actionLabel === "restored"
+      ? "Restored from Deleted"
+      : buildInvoiceEditSummary(existing, {
+          status: body.status,
+          invoice_date: body.invoice_date,
+          due_date: body.due_date,
+          tax_type: body.tax_type,
+          template_slug: body.template_slug,
+          grand_total:
+            typeof updateFields.grand_total === "number"
+              ? updateFields.grand_total
+              : undefined,
+          customer_name: body.customer_snapshot?.name,
+          items_count: Array.isArray(body.items) ? body.items.length : undefined,
+          existing_items_count: Array.isArray(existing.items)
+            ? existing.items.length
+            : undefined,
+          notes: body.notes,
+        });
   updateFields.activity_history = [
     ...existingHistory,
     {
       action: actionLabel,
       timestamp: new Date().toISOString(),
-      details:
-        actionLabel === "restored"
-          ? "Restored from Deleted"
-          : actionLabel === "layout_updated"
-          ? `Changed template to ${body.template_slug}`
-          : "Invoice details updated",
+      details: editDetails,
     },
   ];
 
