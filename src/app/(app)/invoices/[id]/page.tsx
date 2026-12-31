@@ -45,8 +45,10 @@ function InvoiceDetailContent({ id }: { id: string }) {
   const searchParams = useSearchParams();
   const isJustCreated = searchParams.get("created") === "1";
 
-  const { invoices, recordPayment, updateInvoice } = useAppData();
-  const invoice = invoices.find((i) => i.id === id);
+  const { invoices, deletedInvoices, recordPayment, updateInvoice } = useAppData();
+  const invoice =
+    invoices.find((i) => i.id === id) ||
+    deletedInvoices.find((i) => i.id === id);
 
   const [shareStatus, setShareStatus] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -480,6 +482,46 @@ function InvoiceDetailContent({ id }: { id: string }) {
 
       {/* A4 Invoice Preview */}
       <InvoicePreviewSheet invoice={invoice} />
+
+      {/* Activity & Edit History */}
+      <Card className="no-print max-w-[820px] mx-auto">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Invoice Activity & Edit History</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-xs">
+          {invoice.activity_history && invoice.activity_history.length > 0 ? (
+            [...invoice.activity_history].reverse().map((entry, idx) => (
+              <div
+                key={idx}
+                className="flex items-center justify-between gap-2 py-1.5 border-b last:border-b-0 border-slate-100"
+              >
+                <div>
+                  <span className="font-semibold capitalize text-[#0F172A]">
+                    {entry.action.replace("_", " ")}
+                  </span>
+                  {entry.details && (
+                    <span className="text-slate-500"> — {entry.details}</span>
+                  )}
+                </div>
+                <span className="text-slate-400 shrink-0">
+                  {new Date(entry.timestamp).toLocaleString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
+              </div>
+            ))
+          ) : (
+            <div className="flex items-center justify-between text-slate-500 py-1">
+              <span>Created</span>
+              <span>{formatDate(invoice.created_at)}</span>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

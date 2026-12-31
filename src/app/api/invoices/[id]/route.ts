@@ -80,6 +80,30 @@ export async function PUT(
   }
   if (body.customer_snapshot) updateFields.customer_snapshot = body.customer_snapshot;
   if (body.business_snapshot) updateFields.business_snapshot = body.business_snapshot;
+  if (body.deleted_at !== undefined) updateFields.deleted_at = body.deleted_at;
+
+  const existingHistory = Array.isArray(existing.activity_history)
+    ? existing.activity_history
+    : [];
+  const actionLabel =
+    body.deleted_at === null
+      ? "restored"
+      : body.template_slug && !body.items
+      ? "layout_updated"
+      : "edited";
+  updateFields.activity_history = [
+    ...existingHistory,
+    {
+      action: actionLabel,
+      timestamp: new Date().toISOString(),
+      details:
+        actionLabel === "restored"
+          ? "Restored from Deleted"
+          : actionLabel === "layout_updated"
+          ? `Changed template to ${body.template_slug}`
+          : "Invoice details updated",
+    },
+  ];
 
   if (Array.isArray(body.items) && body.items.length > 0) {
     const totals = calculateInvoiceTotals(
@@ -124,13 +148,32 @@ export async function PUT(
     );
   }
 
-  const { data: updated, error } = await supabase
+  let { data: updated, error } = await supabase
     .from("invoices")
     .update(updateFields)
     .eq("id", id)
     .eq("user_id", user.id)
     .select("*, items:invoice_items(*), payments:invoice_payments(*)")
     .single();
+
+  if (
+    error &&
+    (error.message.includes("activity_history") ||
+      error.message.includes("deleted_at"))
+  ) {
+    const { activity_history: _a, deleted_at: _d, ...fallbackFields } = updateFields;
+    void _a;
+    void _d;
+    const retry = await supabase
+      .from("invoices")
+      .update(fallbackFields)
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .select("*, items:invoice_items(*), payments:invoice_payments(*)")
+      .single();
+    updated = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -140,10 +183,13 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  const url = new URL(request.url);
+  const permanent = url.searchParams.get("permanent") === "true";
+
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
     return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
@@ -156,15 +202,64 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { error } = await supabase
+  if (permanent) {
+    const { error } = await supabase
+      .from("invoices")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", user.id);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    return NextResponse.json({ deleted: true, permanent: true });
+  }
+
+  const { data: existing } = await supabase
     .from("invoices")
-    .delete()
+    .select("activity_history")
     .eq("id", id)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const existingHistory = Array.isArray(existing?.activity_history)
+    ? existing.activity_history
+    : [];
+  const now = new Date().toISOString();
+
+  const { data: softDeleted, error } = await supabase
+    .from("invoices")
+    .update({
+      deleted_at: now,
+      activity_history: [
+        ...existingHistory,
+        {
+          action: "deleted",
+          timestamp: now,
+          details: "Moved to Deleted (auto-removes after 30 days)",
+        },
+      ],
+    })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select("*, items:invoice_items(*), payments:invoice_payments(*)")
+    .single();
 
   if (error) {
+    // Fallback to hard delete if deleted_at column doesn't exist yet
+    if (error.message.includes("deleted_at")) {
+      const { error: hardErr } = await supabase
+        .from("invoices")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", user.id);
+      if (hardErr) {
+        return NextResponse.json({ error: hardErr.message }, { status: 500 });
+      }
+      return NextResponse.json({ deleted: true, permanent: true });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ deleted: true });
+  return NextResponse.json({ deleted: true, invoice: softDeleted });
 }

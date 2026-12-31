@@ -16,6 +16,15 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Auto-purge invoices in Trash older than 30 days (best-effort)
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  await supabase
+    .from("invoices")
+    .delete()
+    .eq("user_id", user.id)
+    .not("deleted_at", "is", null)
+    .lt("deleted_at", thirtyDaysAgo);
+
   const { data: invoices, error } = await supabase
     .from("invoices")
     .select("*, items:invoice_items(*), payments:invoice_payments(*)")

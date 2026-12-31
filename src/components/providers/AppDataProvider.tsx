@@ -27,6 +27,7 @@ interface AppDataContextValue {
   customers: Customer[];
   products: Product[];
   invoices: Invoice[];
+  deletedInvoices: Invoice[];
   refreshAll: () => Promise<void>;
   saveBusiness: (data: Partial<Business>) => Promise<Business>;
   saveCustomer: (data: Partial<Customer> & { id?: string }) => Promise<Customer>;
@@ -35,7 +36,8 @@ interface AppDataContextValue {
   deleteProduct: (id: string) => Promise<void>;
   createInvoice: (payload: Record<string, unknown>) => Promise<Invoice>;
   updateInvoice: (id: string, payload: Record<string, unknown>) => Promise<Invoice>;
-  deleteInvoice: (id: string) => Promise<void>;
+  deleteInvoice: (id: string, permanent?: boolean) => Promise<void>;
+  restoreInvoice: (id: string) => Promise<void>;
   recordPayment: (
     invoiceId: string,
     payment: {
@@ -70,7 +72,28 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [business, setBusiness] = useState<Business>(DEMO_BUSINESS);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [allInvoices, setAllInvoices] = useState<Invoice[]>([]);
+
+  const activeInvoices = React.useMemo(
+    () => allInvoices.filter((inv) => !inv.deleted_at),
+    [allInvoices]
+  );
+
+  const [mountTime, setMountTime] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => setMountTime(Date.now()), 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  const deletedInvoices = React.useMemo(() => {
+    if (!mountTime) {
+      return allInvoices.filter((inv) => Boolean(inv.deleted_at));
+    }
+    const cutoff = mountTime - 30 * 24 * 60 * 60 * 1000;
+    return allInvoices.filter(
+      (inv) => inv.deleted_at && new Date(inv.deleted_at).getTime() >= cutoff
+    );
+  }, [allInvoices, mountTime]);
 
   const loadDemoData = useCallback(() => {
     setIsDemo(true);
@@ -84,12 +107,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setBusiness(savedBiz ? JSON.parse(savedBiz) : DEMO_BUSINESS);
       setCustomers(savedCust ? JSON.parse(savedCust) : DEMO_CUSTOMERS);
       setProducts(savedProd ? JSON.parse(savedProd) : DEMO_PRODUCTS);
-      setInvoices(savedInv ? JSON.parse(savedInv) : DEMO_INVOICES);
+      const parsedInv: Invoice[] = savedInv ? JSON.parse(savedInv) : DEMO_INVOICES;
+      const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      const purgedInv = parsedInv.filter(
+        (inv) => !inv.deleted_at || new Date(inv.deleted_at).getTime() >= cutoff
+      );
+      if (purgedInv.length !== parsedInv.length) {
+        localStorage.setItem(LS_INV, JSON.stringify(purgedInv));
+      }
+      setAllInvoices(purgedInv);
     } catch {
       setBusiness(DEMO_BUSINESS);
       setCustomers(DEMO_CUSTOMERS);
       setProducts(DEMO_PRODUCTS);
-      setInvoices(DEMO_INVOICES);
+      setAllInvoices(DEMO_INVOICES);
     }
     setLoading(false);
   }, []);
@@ -136,7 +167,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       }
       if (invRes.ok) {
         const invJson = await invRes.json();
-        setInvoices(invJson.invoices || []);
+        setAllInvoices(invJson.invoices || []);
       }
     } catch (err) {
       console.error("Failed to load app data:", err);
@@ -348,7 +379,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         const totals = calculateInvoiceTotals(items, taxType, extraDiscount);
 
         const invoiceNumber = String(payload.invoice_number || getNextInvoiceNumber());
-        if (invoices.some((i) => i.invoice_number === invoiceNumber)) {
+        if (allInvoices.some((i) => !i.deleted_at && i.invoice_number === invoiceNumber)) {
           throw new Error(`Invoice number ${invoiceNumber} already exists.`);
         }
 
@@ -383,14 +414,22 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           business_snapshot: payload.business_snapshot as Invoice["business_snapshot"],
           customer_snapshot: payload.customer_snapshot as Invoice["customer_snapshot"],
           source: (payload.source as Invoice["source"]) || "manual",
+          deleted_at: null,
+          activity_history: [
+            {
+              action: "created",
+              timestamp: now,
+              details: "Invoice created",
+            },
+          ],
           created_at: now,
           updated_at: now,
           items: totals.items,
           payments: [],
         };
 
-        const nextInvoices = [created, ...invoices];
-        setInvoices(nextInvoices);
+        const nextInvoices = [created, ...allInvoices];
+        setAllInvoices(nextInvoices);
         localStorage.setItem(LS_INV, JSON.stringify(nextInvoices));
 
         const nextBiz = {
@@ -413,19 +452,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       await refreshAll();
       return json.invoice;
     },
-    [isDemo, business, invoices, getNextInvoiceNumber, refreshAll]
+    [isDemo, business, allInvoices, getNextInvoiceNumber, refreshAll]
   );
 
   const updateInvoice = useCallback(
     async (id: string, payload: Record<string, unknown>): Promise<Invoice> => {
       if (isDemo) {
-        const existing = invoices.find((i) => i.id === id);
+        const existing = allInvoices.find((i) => i.id === id);
         if (!existing) throw new Error("Invoice not found");
 
         const items = (payload.items as Invoice["items"]) || existing.items || [];
         const taxType = (payload.tax_type as Invoice["tax_type"]) || existing.tax_type;
         const extraDiscount = Number(payload.extra_discount) || 0;
         const totals = calculateInvoiceTotals(items, taxType, extraDiscount);
+        const now = new Date().toISOString();
 
         const updated: Invoice = {
           ...existing,
@@ -440,11 +480,22 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           grand_total: payload.items ? totals.grand_total : existing.grand_total,
           amount_in_words: payload.items ? totals.amount_in_words : existing.amount_in_words,
           items: payload.items ? totals.items : existing.items,
-          updated_at: new Date().toISOString(),
+          activity_history: [
+            ...(existing.activity_history || []),
+            {
+              action: payload.deleted_at === null ? "restored" : "edited",
+              timestamp: now,
+              details:
+                payload.deleted_at === null
+                  ? "Restored from Deleted"
+                  : "Invoice updated",
+            },
+          ],
+          updated_at: now,
         };
 
-        const next = invoices.map((i) => (i.id === id ? updated : i));
-        setInvoices(next);
+        const next = allInvoices.map((i) => (i.id === id ? updated : i));
+        setAllInvoices(next);
         localStorage.setItem(LS_INV, JSON.stringify(next));
         return updated;
       }
@@ -456,30 +507,64 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to update invoice");
-      setInvoices((prev) =>
+      setAllInvoices((prev) =>
         prev.map((inv) => (inv.id === id ? json.invoice : inv))
       );
       return json.invoice;
     },
-    [isDemo, invoices, refreshAll]
+    [isDemo, allInvoices]
   );
 
   const deleteInvoice = useCallback(
-    async (id: string) => {
+    async (id: string, permanent = false) => {
       if (isDemo) {
-        const next = invoices.filter((i) => i.id !== id);
-        setInvoices(next);
+        const now = new Date().toISOString();
+        const next = permanent
+          ? allInvoices.filter((i) => i.id !== id)
+          : allInvoices.map((i) =>
+              i.id === id
+                ? {
+                    ...i,
+                    deleted_at: now,
+                    activity_history: [
+                      ...(i.activity_history || []),
+                      {
+                        action: "deleted",
+                        timestamp: now,
+                        details: "Moved to Deleted (auto-removes after 30 days)",
+                      },
+                    ],
+                  }
+                : i
+            );
+        setAllInvoices(next);
         localStorage.setItem(LS_INV, JSON.stringify(next));
         return;
       }
-      const res = await fetch(`/api/invoices/${id}`, { method: "DELETE" });
+      const res = await fetch(
+        `/api/invoices/${id}${permanent ? "?permanent=true" : ""}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const json = await res.json().catch(() => ({}));
         throw new Error(json.error || "Failed to delete invoice");
       }
-      setInvoices((prev) => prev.filter((i) => i.id !== id));
+      if (permanent || json.permanent) {
+        setAllInvoices((prev) => prev.filter((i) => i.id !== id));
+      } else if (json.invoice) {
+        setAllInvoices((prev) =>
+          prev.map((i) => (i.id === id ? json.invoice : i))
+        );
+      }
     },
-    [isDemo, invoices]
+    [isDemo, allInvoices]
+  );
+
+  const restoreInvoice = useCallback(
+    async (id: string) => {
+      await updateInvoice(id, { deleted_at: null });
+    },
+    [updateInvoice]
   );
 
   const recordPayment = useCallback(
@@ -494,7 +579,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       }
     ): Promise<Invoice> => {
       if (isDemo) {
-        const existing = invoices.find((i) => i.id === invoiceId);
+        const existing = allInvoices.find((i) => i.id === invoiceId);
         if (!existing) throw new Error("Invoice not found");
 
         const newPayment: InvoicePayment = {
@@ -528,8 +613,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           updated_at: new Date().toISOString(),
         };
 
-        const next = invoices.map((i) => (i.id === invoiceId ? updated : i));
-        setInvoices(next);
+        const next = allInvoices.map((i) => (i.id === invoiceId ? updated : i));
+        setAllInvoices(next);
         localStorage.setItem(LS_INV, JSON.stringify(next));
         return updated;
       }
@@ -544,7 +629,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       await refreshAll();
       return json.invoice;
     },
-    [isDemo, invoices, refreshAll]
+    [isDemo, allInvoices, refreshAll]
   );
 
   const signOut = useCallback(async () => {
@@ -565,7 +650,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         business,
         customers,
         products,
-        invoices,
+        invoices: activeInvoices,
+        deletedInvoices,
         refreshAll,
         saveBusiness,
         saveCustomer,
@@ -575,6 +661,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         createInvoice,
         updateInvoice,
         deleteInvoice,
+        restoreInvoice,
         recordPayment,
         getNextInvoiceNumber,
         signOut,

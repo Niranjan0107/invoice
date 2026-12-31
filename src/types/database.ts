@@ -130,6 +130,12 @@ export interface CalculatedInvoiceItem extends InvoiceItemInput {
   sort_order: number;
 }
 
+export interface InvoiceActivityEntry {
+  action: string;
+  timestamp: string;
+  details?: string;
+}
+
 export interface Invoice {
   id: string;
   user_id: string;
@@ -161,6 +167,8 @@ export interface Invoice {
   business_snapshot: BusinessSnapshot;
   customer_snapshot: CustomerSnapshot;
   source: InvoiceSource;
+  deleted_at?: string | null;
+  activity_history?: InvoiceActivityEntry[];
   created_at: string;
   updated_at: string;
   items?: CalculatedInvoiceItem[];
