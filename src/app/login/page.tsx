@@ -108,7 +108,7 @@ function LoginForm() {
             <CardTitle>{mode === "signin" ? "Sign in" : "Create account"}</CardTitle>
             <CardDescription>
               {supabaseReady
-                ? "Secured by Supabase Auth & Row Level Security"
+                ? "Sign in with your email and password"
                 : "Supabase env vars not set — Demo Mode is ready to use"}
             </CardDescription>
           </CardHeader>

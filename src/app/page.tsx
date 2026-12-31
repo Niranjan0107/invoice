@@ -78,7 +78,7 @@ export default function LandingPage() {
               href="/login"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold px-6 h-12 transition-colors"
             >
-              Sign in with Supabase
+              Sign in with Email
             </Link>
           </div>
 
