@@ -19,7 +19,14 @@ export default function LandingPage() {
             <div className="h-9 w-9 rounded-xl bg-[#2563EB] flex items-center justify-center text-white font-bold">
               I
             </div>
-            <span className="font-bold text-lg tracking-tight">Invoicely AI</span>
+            <div>
+              <span className="font-bold text-lg tracking-tight block leading-none">
+                Invoicely AI
+              </span>
+              <span className="text-[11px] font-medium text-slate-500">
+                by Cloud1 Web Solutions
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
@@ -133,6 +140,10 @@ export default function LandingPage() {
           </div>
         </section>
       </main>
+
+      <footer className="border-t border-slate-100 py-6 text-center text-xs text-slate-500">
+        Powered by <span className="font-semibold text-[#0F172A]">Cloud1 Web Solutions</span> · Invoicely AI
+      </footer>
     </div>
   );
 }
