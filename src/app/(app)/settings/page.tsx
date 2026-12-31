@@ -333,10 +333,93 @@ export default function SettingsPage() {
                     handleChange("default_template", e.target.value as TemplateSlug)
                   }
                 >
-                  <option value="classic-blue">Classic Blue</option>
+                  <option value="classic-blue">Classic Split</option>
                   <option value="modern-minimal">Modern Minimal</option>
-                  <option value="executive-navy">Executive Navy</option>
+                  <option value="executive-navy">Executive Banner</option>
+                  <option value="compact-gst">Compact GST Pro</option>
+                  <option value="creative-sidebar">Creative Accent</option>
                 </Select>
+              </div>
+            </div>
+
+            {/* Visual Format & Color Theme Picker */}
+            <div className="pt-2 space-y-3 border-t border-slate-100">
+              <div>
+                <Label>Invoice Format Style</Label>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  {[
+                    { id: "classic-blue", name: "Classic Split", desc: "Accent top border" },
+                    { id: "modern-minimal", name: "Modern Minimal", desc: "Clean & airy" },
+                    { id: "executive-navy", name: "Executive Banner", desc: "Bold header band" },
+                    { id: "compact-gst", name: "Compact GST Pro", desc: "Boxed GST grid" },
+                    { id: "creative-sidebar", name: "Creative Accent", desc: "Left color stripe" },
+                  ].map((tpl) => {
+                    const active = form.default_template === tpl.id;
+                    const accent = form.default_accent_color || "#2563EB";
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => handleChange("default_template", tpl.id as TemplateSlug)}
+                        className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                          active
+                            ? "border-[#2563EB] bg-blue-50/50 ring-2 ring-[#2563EB]/20"
+                            : "border-slate-200 bg-white hover:border-slate-300"
+                        }`}
+                      >
+                        <div
+                          className="h-2 w-10 rounded-full mb-2"
+                          style={{ backgroundColor: accent }}
+                        />
+                        <div className="text-xs font-semibold text-[#0F172A]">
+                          {tpl.name}
+                        </div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">
+                          {tpl.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <Label>Invoice Accent Color</Label>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {[
+                    { hex: "#2563EB", label: "Royal Blue" },
+                    { hex: "#0F172A", label: "Dark Navy" },
+                    { hex: "#059669", label: "Emerald" },
+                    { hex: "#7C3AED", label: "Violet" },
+                    { hex: "#E11D48", label: "Rose" },
+                    { hex: "#D97706", label: "Amber" },
+                  ].map((c) => {
+                    const active = (form.default_accent_color || "#2563EB").toLowerCase() === c.hex.toLowerCase();
+                    return (
+                      <button
+                        key={c.hex}
+                        type="button"
+                        title={c.label}
+                        onClick={() => handleChange("default_accent_color", c.hex)}
+                        className={`h-9 w-9 rounded-xl border-2 transition-transform cursor-pointer flex items-center justify-center ${
+                          active ? "scale-110 border-slate-900" : "border-white shadow-xs"
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                      >
+                        {active && <Check className="h-4 w-4 text-white" />}
+                      </button>
+                    );
+                  })}
+                  <label className="inline-flex items-center gap-2 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 cursor-pointer">
+                    <input
+                      type="color"
+                      value={form.default_accent_color || "#2563EB"}
+                      onChange={(e) => handleChange("default_accent_color", e.target.value)}
+                      className="h-5 w-5 rounded cursor-pointer border-0 bg-transparent p-0"
+                    />
+                    Custom ({form.default_accent_color || "#2563EB"})
+                  </label>
+                </div>
               </div>
             </div>
 

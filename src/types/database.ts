@@ -3,7 +3,12 @@ export type PaymentStatus = 'unpaid' | 'partial' | 'paid';
 export type TaxType = 'cgst_sgst' | 'igst' | 'none';
 export type InvoiceSource = 'manual' | 'ai_text' | 'ai_voice';
 export type PaymentMethod = 'upi' | 'bank_transfer' | 'cash' | 'card' | 'cheque' | 'other';
-export type TemplateSlug = 'classic-blue' | 'modern-minimal' | 'executive-navy';
+export type TemplateSlug =
+  | 'classic-blue'
+  | 'modern-minimal'
+  | 'executive-navy'
+  | 'compact-gst'
+  | 'creative-sidebar';
 
 export interface Profile {
   id: string;
@@ -38,6 +43,7 @@ export interface Business {
   default_gst_rate: number;
   default_tax_type: TaxType;
   default_template: TemplateSlug;
+  default_accent_color?: string | null;
   terms_and_conditions: string | null;
   created_at: string;
   updated_at: string;
@@ -89,6 +95,7 @@ export interface BusinessSnapshot {
   ifsc_code?: string | null;
   account_holder_name?: string | null;
   upi_id?: string | null;
+  accent_color?: string | null;
 }
 
 export interface CustomerSnapshot {

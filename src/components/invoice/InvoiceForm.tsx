@@ -521,6 +521,10 @@ export function InvoiceForm({
       ifsc_code: business.ifsc_code,
       account_holder_name: business.account_holder_name,
       upi_id: business.upi_id,
+      accent_color:
+        existingInvoice?.business_snapshot?.accent_color ||
+        business.default_accent_color ||
+        "#2563EB",
     },
     customer_snapshot: {
       name: customerName || "Customer Name",
@@ -792,9 +796,11 @@ export function InvoiceForm({
                   value={templateSlug}
                   onChange={(e) => setTemplateSlug(e.target.value as TemplateSlug)}
                 >
-                  <option value="classic-blue">Classic Blue</option>
+                  <option value="classic-blue">Classic Split</option>
                   <option value="modern-minimal">Modern Minimal</option>
-                  <option value="executive-navy">Executive Navy</option>
+                  <option value="executive-navy">Executive Banner</option>
+                  <option value="compact-gst">Compact GST Pro</option>
+                  <option value="creative-sidebar">Creative Accent</option>
                 </Select>
               </div>
             </CardContent>

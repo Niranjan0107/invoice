@@ -7,37 +7,59 @@ import { cn, formatCurrency, formatDate } from "@/lib/utils";
 interface InvoicePreviewSheetProps {
   invoice: Invoice;
   templateOverride?: TemplateSlug;
+  accentColorOverride?: string;
 }
 
 export function InvoicePreviewSheet({
   invoice,
   templateOverride,
+  accentColorOverride,
 }: InvoicePreviewSheetProps) {
   const template = templateOverride || invoice.template_slug || "classic-blue";
   const biz = invoice.business_snapshot;
   const cust = invoice.customer_snapshot;
   const items = invoice.items || [];
+  const accent = accentColorOverride || biz.accent_color || "#2563EB";
 
   const isExecutive = template === "executive-navy";
   const isMinimal = template === "modern-minimal";
+  const isCompactGst = template === "compact-gst";
+  const isCreative = template === "creative-sidebar";
 
   return (
     <div
       className={cn(
-        "print-sheet bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-sm overflow-hidden max-w-[820px] mx-auto",
-        isMinimal && "border-slate-300"
+        "print-sheet bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-sm overflow-hidden max-w-[820px] mx-auto relative",
+        isMinimal && "border-slate-300",
+        isCompactGst && "border-2 border-slate-800 rounded-none sm:rounded-lg"
       )}
+      style={
+        isCreative
+          ? { borderLeftWidth: "8px", borderLeftColor: accent }
+          : undefined
+      }
     >
       {/* Header */}
       <div
         className={cn(
           "p-6 sm:p-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6",
           isExecutive
-            ? "bg-[#0F172A] text-white"
+            ? "text-white"
             : isMinimal
             ? "border-b border-slate-200"
-            : "border-b-4 border-[#2563EB] bg-slate-50/60"
+            : isCompactGst
+            ? "border-b-2 border-slate-800 bg-slate-50"
+            : isCreative
+            ? "border-b border-slate-200 bg-white"
+            : "border-b-4 bg-slate-50/60"
         )}
+        style={
+          isExecutive
+            ? { backgroundColor: accent }
+            : !isMinimal && !isCompactGst && !isCreative
+            ? { borderBottomColor: accent }
+            : undefined
+        }
       >
         <div className="flex items-start gap-4">
           {biz.logo_url && (
@@ -60,7 +82,7 @@ export function InvoicePreviewSheet({
             <p
               className={cn(
                 "text-xs leading-relaxed max-w-xs",
-                isExecutive ? "text-slate-300" : "text-slate-600"
+                isExecutive ? "text-white/85" : "text-slate-600"
               )}
             >
               {[biz.address, biz.city, biz.state, biz.pincode]
@@ -71,7 +93,7 @@ export function InvoicePreviewSheet({
               <p
                 className={cn(
                   "text-xs font-mono",
-                  isExecutive ? "text-blue-300" : "text-slate-700"
+                  isExecutive ? "text-white/95" : "text-slate-700"
                 )}
               >
                 GSTIN: {biz.gstin}
@@ -80,7 +102,7 @@ export function InvoicePreviewSheet({
             <p
               className={cn(
                 "text-xs",
-                isExecutive ? "text-slate-300" : "text-slate-500"
+                isExecutive ? "text-white/80" : "text-slate-500"
               )}
             >
               {[biz.phone, biz.email].filter(Boolean).join(" · ")}
@@ -92,12 +114,11 @@ export function InvoicePreviewSheet({
           <div
             className={cn(
               "text-xs font-bold uppercase tracking-widest",
-              isExecutive
-                ? "text-blue-300"
-                : isMinimal
-                ? "text-slate-500"
-                : "text-[#2563EB]"
+              isExecutive ? "text-white/90" : isMinimal ? "text-slate-500" : ""
             )}
+            style={
+              !isExecutive && !isMinimal ? { color: accent } : undefined
+            }
           >
             Tax Invoice
           </div>
@@ -112,7 +133,7 @@ export function InvoicePreviewSheet({
           <div
             className={cn(
               "text-xs space-y-0.5",
-              isExecutive ? "text-slate-300" : "text-slate-600"
+              isExecutive ? "text-white/85" : "text-slate-600"
             )}
           >
             <div>Invoice Date: {formatDate(invoice.invoice_date)}</div>
@@ -126,7 +147,12 @@ export function InvoicePreviewSheet({
 
       {/* Bill To & Summary */}
       <div className="p-6 sm:p-8 space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div
+          className={cn(
+            "grid grid-cols-1 sm:grid-cols-2 gap-6",
+            isCompactGst && "border border-slate-300 rounded-lg p-4 bg-slate-50/40"
+          )}
+        >
           <div className="space-y-1">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Bill To
@@ -158,7 +184,10 @@ export function InvoicePreviewSheet({
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Amount Due
               </div>
-              <div className="text-xl font-bold text-[#2563EB]">
+              <div
+                className="text-xl font-bold"
+                style={{ color: accent }}
+              >
                 {formatCurrency(
                   Math.max(0, invoice.grand_total - (invoice.amount_paid || 0))
                 )}
@@ -172,7 +201,12 @@ export function InvoicePreviewSheet({
 
         {/* Items Table */}
         <div className="overflow-x-auto -mx-2 px-2">
-          <table className="w-full text-left border-collapse text-xs sm:text-sm">
+          <table
+            className={cn(
+              "w-full text-left border-collapse text-xs sm:text-sm",
+              isCompactGst && "border border-slate-300"
+            )}
+          >
             <thead>
               <tr
                 className={cn(
@@ -181,8 +215,15 @@ export function InvoicePreviewSheet({
                     ? "bg-slate-100 border-slate-200 text-slate-700"
                     : isMinimal
                     ? "border-slate-300 text-slate-500"
-                    : "bg-blue-50/70 border-blue-100 text-[#0F172A]"
+                    : isCompactGst
+                    ? "bg-slate-100 border-slate-300 text-slate-800"
+                    : "border-slate-200 text-[#0F172A]"
                 )}
+                style={
+                  !isExecutive && !isMinimal && !isCompactGst
+                    ? { backgroundColor: `${accent}12`, borderColor: `${accent}33` }
+                    : undefined
+                }
               >
                 <th className="py-2.5 px-2 font-semibold">#</th>
                 <th className="py-2.5 px-2 font-semibold">Item & Description</th>
@@ -267,7 +308,7 @@ export function InvoicePreviewSheet({
                   </p>
                 )}
                 {biz.upi_id && (
-                  <p className="text-[#2563EB] font-semibold">
+                  <p className="font-semibold" style={{ color: accent }}>
                     UPI ID: {biz.upi_id}
                   </p>
                 )}
@@ -310,7 +351,7 @@ export function InvoicePreviewSheet({
             )}
             <div className="flex justify-between font-bold text-base text-[#0F172A] pt-2 border-t border-slate-200">
               <span>Grand Total</span>
-              <span className="text-[#2563EB]">
+              <span style={{ color: accent }}>
                 {formatCurrency(invoice.grand_total)}
               </span>
             </div>

@@ -25,6 +25,7 @@ export const DEMO_BUSINESS: Business = {
   default_gst_rate: 18,
   default_tax_type: "cgst_sgst",
   default_template: "classic-blue",
+  default_accent_color: "#2563EB",
   terms_and_conditions:
     "Payment is due within 14 days of invoice date. Please quote the invoice number in your bank/UPI transfer remarks.",
   created_at: "2026-01-01T00:00:00Z",

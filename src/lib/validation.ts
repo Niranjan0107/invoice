@@ -22,8 +22,15 @@ export const businessSchema = z.object({
   default_gst_rate: z.coerce.number().min(0).max(100).default(18),
   default_tax_type: z.enum(["cgst_sgst", "igst", "none"]).default("cgst_sgst"),
   default_template: z
-    .enum(["classic-blue", "modern-minimal", "executive-navy"])
+    .enum([
+      "classic-blue",
+      "modern-minimal",
+      "executive-navy",
+      "compact-gst",
+      "creative-sidebar",
+    ])
     .default("classic-blue"),
+  default_accent_color: z.string().trim().max(20).optional().nullable(),
   terms_and_conditions: z.string().trim().max(2000).optional().nullable(),
 });
 
@@ -67,7 +74,13 @@ export const createInvoiceSchema = z.object({
   place_of_supply: z.string().trim().max(100).optional().nullable(),
   tax_type: z.enum(["cgst_sgst", "igst", "none"]).default("cgst_sgst"),
   template_slug: z
-    .enum(["classic-blue", "modern-minimal", "executive-navy"])
+    .enum([
+      "classic-blue",
+      "modern-minimal",
+      "executive-navy",
+      "compact-gst",
+      "creative-sidebar",
+    ])
     .default("classic-blue"),
   extra_discount: z.coerce.number().min(0).default(0),
   notes: z.string().trim().max(2000).optional().nullable(),
@@ -90,6 +103,7 @@ export const createInvoiceSchema = z.object({
     ifsc_code: z.string().optional().nullable(),
     account_holder_name: z.string().optional().nullable(),
     upi_id: z.string().optional().nullable(),
+    accent_color: z.string().optional().nullable(),
   }),
   customer_snapshot: z.object({
     name: z.string().trim().min(1, "Customer name is required"),

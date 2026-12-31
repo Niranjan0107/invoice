@@ -40,7 +40,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     borderBottomWidth: 3,
-    borderBottomColor: "#2563EB",
     paddingBottom: 14,
     marginBottom: 18,
   },
@@ -55,10 +54,26 @@ const styles = StyleSheet.create({
   headerExecutive: {
     flexDirection: "row",
     justifyContent: "space-between",
-    backgroundColor: "#0F172A",
     color: "#FFFFFF",
     padding: 18,
     borderRadius: 6,
+    marginBottom: 18,
+  },
+  headerCompactGst: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    borderBottomWidth: 2,
+    borderBottomColor: "#1E293B",
+    backgroundColor: "#F8FAFC",
+    padding: 14,
+    marginBottom: 16,
+  },
+  headerCreative: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E2E8F0",
+    paddingBottom: 14,
     marginBottom: 18,
   },
   bizName: {
@@ -73,13 +88,12 @@ const styles = StyleSheet.create({
   },
   mutedLight: {
     fontSize: 8.5,
-    color: "#CBD5E1",
+    color: "#F1F5F9",
     lineHeight: 1.4,
   },
   invLabel: {
     fontSize: 9,
     fontFamily: "Helvetica-Bold",
-    color: "#2563EB",
     textTransform: "uppercase",
     letterSpacing: 1,
   },
@@ -103,10 +117,10 @@ const styles = StyleSheet.create({
   },
   tableHeader: {
     flexDirection: "row",
-    backgroundColor: "#EFF6FF",
+    backgroundColor: "#F1F5F9",
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: "#BFDBFE",
+    borderColor: "#CBD5E1",
     paddingVertical: 6,
     paddingHorizontal: 6,
     fontFamily: "Helvetica-Bold",
@@ -156,7 +170,6 @@ const styles = StyleSheet.create({
     borderTopColor: "#CBD5E1",
     fontFamily: "Helvetica-Bold",
     fontSize: 11.5,
-    color: "#2563EB",
   },
   bankBox: {
     marginTop: 10,
@@ -189,17 +202,32 @@ export function InvoicePdfDocument({ invoice }: { invoice: Invoice }) {
   const cust = invoice.customer_snapshot;
   const items = invoice.items || [];
   const tpl = invoice.template_slug || "classic-blue";
+  const accent = biz.accent_color || "#2563EB";
 
   const isExec = tpl === "executive-navy";
+  const isMinimal = tpl === "modern-minimal";
+  const isCompactGst = tpl === "compact-gst";
+  const isCreative = tpl === "creative-sidebar";
+
   const headerStyle = isExec
-    ? styles.headerExecutive
-    : tpl === "modern-minimal"
+    ? [styles.headerExecutive, { backgroundColor: accent }]
+    : isMinimal
     ? styles.headerMinimal
-    : styles.headerClassic;
+    : isCompactGst
+    ? styles.headerCompactGst
+    : isCreative
+    ? styles.headerCreative
+    : [styles.headerClassic, { borderBottomColor: accent }];
 
   return (
     <Document>
-      <Page size="A4" style={styles.page}>
+      <Page
+        size="A4"
+        style={[
+          styles.page,
+          isCreative ? { borderLeftWidth: 6, borderLeftColor: accent } : {},
+        ]}
+      >
         {/* Header */}
         <View style={headerStyle}>
           <View style={{ flexDirection: "row", maxWidth: "60%" }}>
@@ -229,7 +257,12 @@ export function InvoicePdfDocument({ invoice }: { invoice: Invoice }) {
           </View>
 
           <View style={{ alignItems: "flex-end" }}>
-            <Text style={[styles.invLabel, isExec ? { color: "#93C5FD" } : {}]}>
+            <Text
+              style={[
+                styles.invLabel,
+                { color: isExec ? "#FFFFFF" : isMinimal ? "#64748B" : accent },
+              ]}
+            >
               Tax Invoice
             </Text>
             <Text style={styles.invNumber}>{invoice.invoice_number}</Text>
@@ -248,10 +281,28 @@ export function InvoicePdfDocument({ invoice }: { invoice: Invoice }) {
         </View>
 
         {/* Bill To */}
-        <View style={styles.rowBetween}>
+        <View
+          style={[
+            styles.rowBetween,
+            isCompactGst
+              ? {
+                  borderWidth: 1,
+                  borderColor: "#CBD5E1",
+                  padding: 10,
+                  borderRadius: 4,
+                }
+              : {},
+          ]}
+        >
           <View style={{ maxWidth: "60%" }}>
             <Text style={styles.sectionLabel}>Bill To</Text>
-            <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 11, marginBottom: 2 }}>
+            <Text
+              style={{
+                fontFamily: "Helvetica-Bold",
+                fontSize: 11,
+                marginBottom: 2,
+              }}
+            >
               {cust.name}
             </Text>
             {(cust.billing_address || cust.city || cust.state) && (
@@ -261,7 +312,9 @@ export function InvoicePdfDocument({ invoice }: { invoice: Invoice }) {
                   .join(", ")}
               </Text>
             )}
-            {cust.gstin && <Text style={styles.muted}>GSTIN: {cust.gstin}</Text>}
+            {cust.gstin && (
+              <Text style={styles.muted}>GSTIN: {cust.gstin}</Text>
+            )}
             {(cust.phone || cust.email) && (
               <Text style={styles.muted}>
                 {[cust.phone, cust.email].filter(Boolean).join(" | ")}
@@ -271,7 +324,13 @@ export function InvoicePdfDocument({ invoice }: { invoice: Invoice }) {
 
           <View style={{ alignItems: "flex-end" }}>
             <Text style={styles.sectionLabel}>Amount Due</Text>
-            <Text style={{ fontSize: 14, fontFamily: "Helvetica-Bold", color: "#2563EB" }}>
+            <Text
+              style={{
+                fontSize: 14,
+                fontFamily: "Helvetica-Bold",
+                color: accent,
+              }}
+            >
               {inr(Math.max(0, invoice.grand_total - (invoice.amount_paid || 0)))}
             </Text>
           </View>
@@ -291,9 +350,13 @@ export function InvoicePdfDocument({ invoice }: { invoice: Invoice }) {
             <View key={idx} style={styles.tableRow}>
               <Text style={styles.colIdx}>{idx + 1}</Text>
               <View style={styles.colDesc}>
-                <Text style={{ fontFamily: "Helvetica-Bold" }}>{item.description}</Text>
+                <Text style={{ fontFamily: "Helvetica-Bold" }}>
+                  {item.description}
+                </Text>
                 {item.hsn_sac_code && (
-                  <Text style={{ fontSize: 7.5, color: "#64748B", marginTop: 1 }}>
+                  <Text
+                    style={{ fontSize: 7.5, color: "#64748B", marginTop: 1 }}
+                  >
                     HSN/SAC: {item.hsn_sac_code}
                   </Text>
                 )}
@@ -320,19 +383,37 @@ export function InvoicePdfDocument({ invoice }: { invoice: Invoice }) {
 
             {(biz.bank_name || biz.account_number || biz.upi_id) && (
               <View style={styles.bankBox}>
-                <Text style={{ fontFamily: "Helvetica-Bold", fontSize: 8.5, marginBottom: 3 }}>
+                <Text
+                  style={{
+                    fontFamily: "Helvetica-Bold",
+                    fontSize: 8.5,
+                    marginBottom: 3,
+                  }}
+                >
                   Bank & UPI Payment Details
                 </Text>
-                {biz.bank_name && <Text style={styles.muted}>Bank: {biz.bank_name}</Text>}
+                {biz.bank_name && (
+                  <Text style={styles.muted}>Bank: {biz.bank_name}</Text>
+                )}
                 {biz.account_holder_name && (
-                  <Text style={styles.muted}>A/C Name: {biz.account_holder_name}</Text>
+                  <Text style={styles.muted}>
+                    A/C Name: {biz.account_holder_name}
+                  </Text>
                 )}
                 {biz.account_number && (
                   <Text style={styles.muted}>A/C No: {biz.account_number}</Text>
                 )}
-                {biz.ifsc_code && <Text style={styles.muted}>IFSC: {biz.ifsc_code}</Text>}
+                {biz.ifsc_code && (
+                  <Text style={styles.muted}>IFSC: {biz.ifsc_code}</Text>
+                )}
                 {biz.upi_id && (
-                  <Text style={{ fontSize: 8.5, color: "#2563EB", fontFamily: "Helvetica-Bold" }}>
+                  <Text
+                    style={{
+                      fontSize: 8.5,
+                      color: accent,
+                      fontFamily: "Helvetica-Bold",
+                    }}
+                  >
                     UPI ID: {biz.upi_id}
                   </Text>
                 )}
@@ -373,7 +454,7 @@ export function InvoicePdfDocument({ invoice }: { invoice: Invoice }) {
                 <Text>{inr(invoice.igst_amount)}</Text>
               </View>
             )}
-            <View style={styles.grandLine}>
+            <View style={[styles.grandLine, { color: accent }]}>
               <Text>Grand Total</Text>
               <Text>{inr(invoice.grand_total)}</Text>
             </View>

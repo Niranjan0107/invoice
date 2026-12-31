@@ -239,6 +239,20 @@ function InvoiceDetailContent({ id }: { id: string }) {
         </div>
 
         <div className="flex items-center gap-2">
+          <input
+            type="color"
+            title="Invoice Accent Color"
+            value={invoice.business_snapshot.accent_color || "#2563EB"}
+            onChange={(e) =>
+              updateInvoice(invoice.id, {
+                business_snapshot: {
+                  ...invoice.business_snapshot,
+                  accent_color: e.target.value,
+                },
+              })
+            }
+            className="h-9 w-9 rounded-xl border border-slate-200 bg-white p-1 cursor-pointer"
+          />
           <Select
             value={invoice.template_slug}
             onChange={(e) =>
@@ -246,11 +260,13 @@ function InvoiceDetailContent({ id }: { id: string }) {
                 template_slug: e.target.value as TemplateSlug,
               })
             }
-            className="h-9 text-xs w-36"
+            className="h-9 text-xs w-40"
           >
-            <option value="classic-blue">Classic Blue</option>
+            <option value="classic-blue">Classic Split</option>
             <option value="modern-minimal">Modern Minimal</option>
-            <option value="executive-navy">Executive Navy</option>
+            <option value="executive-navy">Executive Banner</option>
+            <option value="compact-gst">Compact GST Pro</option>
+            <option value="creative-sidebar">Creative Accent</option>
           </Select>
           <Link href={`/invoices/${invoice.id}/edit`}>
             <Button size="sm" variant="outline">
