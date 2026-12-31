@@ -34,7 +34,6 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { InvoicePreviewSheet } from "@/components/invoice/InvoicePreviewSheet";
-import { TemplatePicker } from "@/components/invoice/TemplatePicker";
 
 interface InvoiceFormProps {
   initialMode?: "manual" | "ai" | "voice";
@@ -809,18 +808,6 @@ export function InvoiceForm({
                     <option value="creative-sidebar">Creative Accent</option>
                   </Select>
                 </div>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100">
-                <Label>Choose PDF Layout</Label>
-                <TemplatePicker
-                  value={templateSlug}
-                  accentColor={
-                    existingInvoice?.business_snapshot?.accent_color ||
-                    business.default_accent_color
-                  }
-                  onChange={setTemplateSlug}
-                />
               </div>
             </CardContent>
           </Card>
