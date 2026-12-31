@@ -1,0 +1,501 @@
+"use client";
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import type {
+  Business,
+  Customer,
+  Invoice,
+  InvoicePayment,
+  PaymentMethod,
+} from "@/types/database";
+import { DEMO_BUSINESS, DEMO_CUSTOMERS, DEMO_INVOICES } from "@/lib/demo-data";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { calculateInvoiceTotals } from "@/lib/invoice-math";
+
+interface AppDataContextValue {
+  isDemo: boolean;
+  loading: boolean;
+  userEmail: string | null;
+  business: Business;
+  customers: Customer[];
+  invoices: Invoice[];
+  refreshAll: () => Promise<void>;
+  saveBusiness: (data: Partial<Business>) => Promise<Business>;
+  saveCustomer: (data: Partial<Customer> & { id?: string }) => Promise<Customer>;
+  deleteCustomer: (id: string) => Promise<void>;
+  createInvoice: (payload: Record<string, unknown>) => Promise<Invoice>;
+  updateInvoice: (id: string, payload: Record<string, unknown>) => Promise<Invoice>;
+  deleteInvoice: (id: string) => Promise<void>;
+  recordPayment: (
+    invoiceId: string,
+    payment: {
+      amount: number;
+      payment_date: string;
+      payment_method: PaymentMethod;
+      reference_number?: string;
+      notes?: string;
+    }
+  ) => Promise<Invoice>;
+  getNextInvoiceNumber: () => string;
+  signOut: () => Promise<void>;
+}
+
+const AppDataContext = createContext<AppDataContextValue | null>(null);
+
+const LS_BIZ = "invoicely_demo_business_v1";
+const LS_CUST = "invoicely_demo_customers_v1";
+const LS_INV = "invoicely_demo_invoices_v1";
+
+function hasDemoCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.cookie.split(";").some((c) => c.trim().startsWith("invoicely_demo=1"));
+}
+
+export function AppDataProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const [isDemo, setIsDemo] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [business, setBusiness] = useState<Business>(DEMO_BUSINESS);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+
+  const loadDemoData = useCallback(() => {
+    setIsDemo(true);
+    setUserEmail("demo@invoicely.ai");
+    try {
+      const savedBiz = localStorage.getItem(LS_BIZ);
+      const savedCust = localStorage.getItem(LS_CUST);
+      const savedInv = localStorage.getItem(LS_INV);
+
+      setBusiness(savedBiz ? JSON.parse(savedBiz) : DEMO_BUSINESS);
+      setCustomers(savedCust ? JSON.parse(savedCust) : DEMO_CUSTOMERS);
+      setInvoices(savedInv ? JSON.parse(savedInv) : DEMO_INVOICES);
+    } catch {
+      setBusiness(DEMO_BUSINESS);
+      setCustomers(DEMO_CUSTOMERS);
+      setInvoices(DEMO_INVOICES);
+    }
+    setLoading(false);
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    setLoading(true);
+    if (!isSupabaseConfigured() || hasDemoCookie()) {
+      loadDemoData();
+      return;
+    }
+
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        loadDemoData();
+        return;
+      }
+
+      setIsDemo(false);
+      setUserEmail(user.email || null);
+
+      const [bizRes, custRes, invRes] = await Promise.all([
+        fetch("/api/business"),
+        fetch("/api/customers"),
+        fetch("/api/invoices"),
+      ]);
+
+      if (bizRes.ok) {
+        const bizJson = await bizRes.json();
+        if (bizJson.business) setBusiness(bizJson.business);
+      }
+      if (custRes.ok) {
+        const custJson = await custRes.json();
+        setCustomers(custJson.customers || []);
+      }
+      if (invRes.ok) {
+        const invJson = await invRes.json();
+        setInvoices(invJson.invoices || []);
+      }
+    } catch (err) {
+      console.error("Failed to load app data:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [loadDemoData]);
+
+  useEffect(() => {
+    let active = true;
+    const init = async () => {
+      if (!active) return;
+      await refreshAll();
+    };
+    void init();
+    return () => {
+      active = false;
+    };
+  }, [refreshAll]);
+
+  const getNextInvoiceNumber = useCallback(() => {
+    const prefix = business.invoice_prefix || "INV";
+    const num = String(business.next_invoice_number || 1).padStart(4, "0");
+    return `${prefix}-${num}`;
+  }, [business.invoice_prefix, business.next_invoice_number]);
+
+  const saveBusiness = useCallback(
+    async (data: Partial<Business>): Promise<Business> => {
+      if (isDemo) {
+        const updated = {
+          ...business,
+          ...data,
+          updated_at: new Date().toISOString(),
+        };
+        setBusiness(updated);
+        localStorage.setItem(LS_BIZ, JSON.stringify(updated));
+        return updated;
+      }
+
+      const res = await fetch("/api/business", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to save business settings");
+      setBusiness(json.business);
+      return json.business;
+    },
+    [isDemo, business]
+  );
+
+  const saveCustomer = useCallback(
+    async (data: Partial<Customer> & { id?: string }): Promise<Customer> => {
+      if (isDemo) {
+        const now = new Date().toISOString();
+        if (data.id) {
+          let updatedCustomer!: Customer;
+          const next = customers.map((c) => {
+            if (c.id === data.id) {
+              updatedCustomer = { ...c, ...data, updated_at: now };
+              return updatedCustomer;
+            }
+            return c;
+          });
+          setCustomers(next);
+          localStorage.setItem(LS_CUST, JSON.stringify(next));
+          return updatedCustomer;
+        } else {
+          const created: Customer = {
+            id: `demo-cust-${Date.now()}`,
+            user_id: "demo-user",
+            name: data.name || "Unnamed Customer",
+            email: data.email || null,
+            phone: data.phone || null,
+            billing_address: data.billing_address || null,
+            city: data.city || null,
+            state: data.state || null,
+            state_code: data.state_code || null,
+            pincode: data.pincode || null,
+            gstin: data.gstin || null,
+            notes: data.notes || null,
+            created_at: now,
+            updated_at: now,
+          };
+          const next = [created, ...customers];
+          setCustomers(next);
+          localStorage.setItem(LS_CUST, JSON.stringify(next));
+          return created;
+        }
+      }
+
+      const method = data.id ? "PUT" : "POST";
+      const url = data.id ? `/api/customers/${data.id}` : "/api/customers";
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to save customer");
+      await refreshAll();
+      return json.customer;
+    },
+    [isDemo, customers, refreshAll]
+  );
+
+  const deleteCustomer = useCallback(
+    async (id: string) => {
+      if (isDemo) {
+        const next = customers.filter((c) => c.id !== id);
+        setCustomers(next);
+        localStorage.setItem(LS_CUST, JSON.stringify(next));
+        return;
+      }
+      const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json.error || "Failed to delete customer");
+      }
+      setCustomers((prev) => prev.filter((c) => c.id !== id));
+    },
+    [isDemo, customers]
+  );
+
+  const createInvoice = useCallback(
+    async (payload: Record<string, unknown>): Promise<Invoice> => {
+      if (isDemo) {
+        const now = new Date().toISOString();
+        const items = (payload.items as Array<{
+          description: string;
+          hsn_sac_code?: string;
+          quantity: number;
+          unit_price: number;
+          discount_percent: number;
+          gst_rate: number;
+        }>) || [];
+        const taxType = (payload.tax_type as Invoice["tax_type"]) || "cgst_sgst";
+        const extraDiscount = Number(payload.extra_discount) || 0;
+        const totals = calculateInvoiceTotals(items, taxType, extraDiscount);
+
+        const invoiceNumber = String(payload.invoice_number || getNextInvoiceNumber());
+        if (invoices.some((i) => i.invoice_number === invoiceNumber)) {
+          throw new Error(`Invoice number ${invoiceNumber} already exists.`);
+        }
+
+        const created: Invoice = {
+          id: `demo-inv-${Date.now()}`,
+          user_id: "demo-user",
+          business_id: business.id,
+          customer_id: (payload.customer_id as string) || null,
+          invoice_number: invoiceNumber,
+          status: (payload.status as Invoice["status"]) || "sent",
+          payment_status: payload.status === "paid" ? "paid" : "unpaid",
+          invoice_date: String(payload.invoice_date),
+          due_date: String(payload.due_date),
+          place_of_supply: (payload.place_of_supply as string) || null,
+          tax_type: taxType,
+          template_slug: (payload.template_slug as Invoice["template_slug"]) || "classic-blue",
+          subtotal: totals.subtotal,
+          discount_amount: totals.discount_amount,
+          taxable_amount: totals.taxable_amount,
+          cgst_amount: totals.cgst_amount,
+          sgst_amount: totals.sgst_amount,
+          igst_amount: totals.igst_amount,
+          total_tax: totals.total_tax,
+          grand_total: totals.grand_total,
+          amount_paid: payload.status === "paid" ? totals.grand_total : 0,
+          amount_in_words: totals.amount_in_words,
+          notes: (payload.notes as string) || null,
+          terms_and_conditions: (payload.terms_and_conditions as string) || null,
+          payment_instructions: (payload.payment_instructions as string) || null,
+          share_token: `demo-share-${Date.now()}`,
+          pdf_url: null,
+          business_snapshot: payload.business_snapshot as Invoice["business_snapshot"],
+          customer_snapshot: payload.customer_snapshot as Invoice["customer_snapshot"],
+          source: (payload.source as Invoice["source"]) || "manual",
+          created_at: now,
+          updated_at: now,
+          items: totals.items,
+          payments: [],
+        };
+
+        const nextInvoices = [created, ...invoices];
+        setInvoices(nextInvoices);
+        localStorage.setItem(LS_INV, JSON.stringify(nextInvoices));
+
+        const nextBiz = {
+          ...business,
+          next_invoice_number: (business.next_invoice_number || 1) + 1,
+        };
+        setBusiness(nextBiz);
+        localStorage.setItem(LS_BIZ, JSON.stringify(nextBiz));
+
+        return created;
+      }
+
+      const res = await fetch("/api/invoices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to create invoice");
+      await refreshAll();
+      return json.invoice;
+    },
+    [isDemo, business, invoices, getNextInvoiceNumber, refreshAll]
+  );
+
+  const updateInvoice = useCallback(
+    async (id: string, payload: Record<string, unknown>): Promise<Invoice> => {
+      if (isDemo) {
+        const existing = invoices.find((i) => i.id === id);
+        if (!existing) throw new Error("Invoice not found");
+
+        const items = (payload.items as Invoice["items"]) || existing.items || [];
+        const taxType = (payload.tax_type as Invoice["tax_type"]) || existing.tax_type;
+        const extraDiscount = Number(payload.extra_discount) || 0;
+        const totals = calculateInvoiceTotals(items, taxType, extraDiscount);
+
+        const updated: Invoice = {
+          ...existing,
+          ...payload,
+          subtotal: payload.items ? totals.subtotal : existing.subtotal,
+          discount_amount: payload.items ? totals.discount_amount : existing.discount_amount,
+          taxable_amount: payload.items ? totals.taxable_amount : existing.taxable_amount,
+          cgst_amount: payload.items ? totals.cgst_amount : existing.cgst_amount,
+          sgst_amount: payload.items ? totals.sgst_amount : existing.sgst_amount,
+          igst_amount: payload.items ? totals.igst_amount : existing.igst_amount,
+          total_tax: payload.items ? totals.total_tax : existing.total_tax,
+          grand_total: payload.items ? totals.grand_total : existing.grand_total,
+          amount_in_words: payload.items ? totals.amount_in_words : existing.amount_in_words,
+          items: payload.items ? totals.items : existing.items,
+          updated_at: new Date().toISOString(),
+        };
+
+        const next = invoices.map((i) => (i.id === id ? updated : i));
+        setInvoices(next);
+        localStorage.setItem(LS_INV, JSON.stringify(next));
+        return updated;
+      }
+
+      const res = await fetch(`/api/invoices/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to update invoice");
+      await refreshAll();
+      return json.invoice;
+    },
+    [isDemo, invoices, refreshAll]
+  );
+
+  const deleteInvoice = useCallback(
+    async (id: string) => {
+      if (isDemo) {
+        const next = invoices.filter((i) => i.id !== id);
+        setInvoices(next);
+        localStorage.setItem(LS_INV, JSON.stringify(next));
+        return;
+      }
+      const res = await fetch(`/api/invoices/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json.error || "Failed to delete invoice");
+      }
+      setInvoices((prev) => prev.filter((i) => i.id !== id));
+    },
+    [isDemo, invoices]
+  );
+
+  const recordPayment = useCallback(
+    async (
+      invoiceId: string,
+      payment: {
+        amount: number;
+        payment_date: string;
+        payment_method: PaymentMethod;
+        reference_number?: string;
+        notes?: string;
+      }
+    ): Promise<Invoice> => {
+      if (isDemo) {
+        const existing = invoices.find((i) => i.id === invoiceId);
+        if (!existing) throw new Error("Invoice not found");
+
+        const newPayment: InvoicePayment = {
+          id: `demo-pay-${Date.now()}`,
+          invoice_id: invoiceId,
+          user_id: "demo-user",
+          amount: payment.amount,
+          payment_date: payment.payment_date,
+          payment_method: payment.payment_method,
+          reference_number: payment.reference_number || null,
+          notes: payment.notes || null,
+          created_at: new Date().toISOString(),
+        };
+
+        const newPaid = Math.min(existing.grand_total, existing.amount_paid + payment.amount);
+        const payment_status: Invoice["payment_status"] =
+          newPaid >= existing.grand_total ? "paid" : newPaid > 0 ? "partial" : "unpaid";
+        const status: Invoice["status"] =
+          payment_status === "paid"
+            ? "paid"
+            : payment_status === "partial"
+            ? "partially_paid"
+            : existing.status;
+
+        const updated: Invoice = {
+          ...existing,
+          amount_paid: newPaid,
+          payment_status,
+          status,
+          payments: [...(existing.payments || []), newPayment],
+          updated_at: new Date().toISOString(),
+        };
+
+        const next = invoices.map((i) => (i.id === invoiceId ? updated : i));
+        setInvoices(next);
+        localStorage.setItem(LS_INV, JSON.stringify(next));
+        return updated;
+      }
+
+      const res = await fetch(`/api/invoices/${invoiceId}/payments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payment),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to record payment");
+      await refreshAll();
+      return json.invoice;
+    },
+    [isDemo, invoices, refreshAll]
+  );
+
+  const signOut = useCallback(async () => {
+    document.cookie = "invoicely_demo=; path=/; max-age=0";
+    if (isSupabaseConfigured()) {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    }
+    router.push("/login");
+  }, [router]);
+
+  return (
+    <AppDataContext.Provider
+      value={{
+        isDemo,
+        loading,
+        userEmail,
+        business,
+        customers,
+        invoices,
+        refreshAll,
+        saveBusiness,
+        saveCustomer,
+        deleteCustomer,
+        createInvoice,
+        updateInvoice,
+        deleteInvoice,
+        recordPayment,
+        getNextInvoiceNumber,
+        signOut,
+      }}
+    >
+      {children}
+    </AppDataContext.Provider>
+  );
+}
+
+export function useAppData() {
+  const ctx = useContext(AppDataContext);
+  if (!ctx) {
+    throw new Error("useAppData must be used inside AppDataProvider");
+  }
+  return ctx;
+}
