@@ -144,7 +144,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
               title="Products & Services"
             >
-              <Package className="h-3.5 w-3.5" />
+              <Package className="h-3.5 w-3.5 text-[#2563EB]" />
+              <span>Services</span>
             </Link>
             <Link
               href="/assistant"

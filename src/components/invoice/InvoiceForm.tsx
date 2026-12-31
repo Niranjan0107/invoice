@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -898,12 +899,20 @@ export function InvoiceForm({
 
           {/* Line Items */}
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <CardHeader className="flex flex-row items-center justify-between pb-3 gap-2">
               <CardTitle>Products & Services</CardTitle>
-              <Button type="button" size="sm" variant="outline" onClick={addItem}>
-                <Plus className="h-4 w-4" />
-                Add Item
-              </Button>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/products"
+                  className="text-xs font-semibold text-[#2563EB] hover:underline"
+                >
+                  Manage Catalog
+                </Link>
+                <Button type="button" size="sm" variant="outline" onClick={addItem}>
+                  <Plus className="h-4 w-4" />
+                  Add Item
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {items.map((item, idx) => (
@@ -938,6 +947,17 @@ export function InvoiceForm({
                         rows={2}
                         className="bg-white"
                       />
+                      {activeSuggestIdx === idx && products.length === 0 && (
+                        <div className="absolute left-0 right-0 z-30 mt-1 rounded-xl border border-slate-200 bg-white shadow-lg px-3.5 py-2.5 text-xs text-slate-500 flex items-center justify-between gap-2">
+                          <span>No saved services/products yet.</span>
+                          <Link
+                            href="/products"
+                            className="font-semibold text-[#2563EB] hover:underline shrink-0"
+                          >
+                            + Add Services
+                          </Link>
+                        </div>
+                      )}
                       {activeSuggestIdx === idx && products.length > 0 && (() => {
                         const q = item.description.trim().toLowerCase();
                         const matches = products
