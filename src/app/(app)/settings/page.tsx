@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { TemplatePicker } from "@/components/invoice/TemplatePicker";
 import type { TaxType, TemplateSlug } from "@/types/database";
 
 export default function SettingsPage() {
@@ -345,42 +346,12 @@ export default function SettingsPage() {
             {/* Visual Format & Color Theme Picker */}
             <div className="pt-2 space-y-3 border-t border-slate-100">
               <div>
-                <Label>Invoice Format Style</Label>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                  {[
-                    { id: "classic-blue", name: "Classic Split", desc: "Accent top border" },
-                    { id: "modern-minimal", name: "Modern Minimal", desc: "Clean & airy" },
-                    { id: "executive-navy", name: "Executive Banner", desc: "Bold header band" },
-                    { id: "compact-gst", name: "Compact GST Pro", desc: "Boxed GST grid" },
-                    { id: "creative-sidebar", name: "Creative Accent", desc: "Left color stripe" },
-                  ].map((tpl) => {
-                    const active = form.default_template === tpl.id;
-                    const accent = form.default_accent_color || "#2563EB";
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        onClick={() => handleChange("default_template", tpl.id as TemplateSlug)}
-                        className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
-                          active
-                            ? "border-[#2563EB] bg-blue-50/50 ring-2 ring-[#2563EB]/20"
-                            : "border-slate-200 bg-white hover:border-slate-300"
-                        }`}
-                      >
-                        <div
-                          className="h-2 w-10 rounded-full mb-2"
-                          style={{ backgroundColor: accent }}
-                        />
-                        <div className="text-xs font-semibold text-[#0F172A]">
-                          {tpl.name}
-                        </div>
-                        <div className="text-[10px] text-slate-500 mt-0.5">
-                          {tpl.desc}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                <Label>Invoice Format Style (Visual Preview)</Label>
+                <TemplatePicker
+                  value={form.default_template}
+                  accentColor={form.default_accent_color}
+                  onChange={(slug) => handleChange("default_template", slug)}
+                />
               </div>
 
               <div>

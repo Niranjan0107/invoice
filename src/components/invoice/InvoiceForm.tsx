@@ -34,6 +34,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { InvoicePreviewSheet } from "@/components/invoice/InvoicePreviewSheet";
+import { TemplatePicker } from "@/components/invoice/TemplatePicker";
 
 interface InvoiceFormProps {
   initialMode?: "manual" | "ai" | "voice";
@@ -764,45 +765,59 @@ export function InvoiceForm({
         <div className="space-y-5">
           {/* Metadata */}
           <Card>
-            <CardContent className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <Label>Invoice Number *</Label>
-                <Input
-                  value={invoiceNumber}
-                  onChange={(e) => setCustomInvoiceNumber(e.target.value)}
-                  required
-                />
+            <CardContent className="p-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <Label>Invoice Number *</Label>
+                  <Input
+                    value={invoiceNumber}
+                    onChange={(e) => setCustomInvoiceNumber(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label>Invoice Date *</Label>
+                  <Input
+                    type="date"
+                    value={invoiceDate}
+                    onChange={(e) => setInvoiceDate(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label>Due Date *</Label>
+                  <Input
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label>Template</Label>
+                  <Select
+                    value={templateSlug}
+                    onChange={(e) => setTemplateSlug(e.target.value as TemplateSlug)}
+                  >
+                    <option value="classic-blue">Classic Split</option>
+                    <option value="modern-minimal">Modern Minimal</option>
+                    <option value="executive-navy">Executive Banner</option>
+                    <option value="compact-gst">Compact GST Pro</option>
+                    <option value="creative-sidebar">Creative Accent</option>
+                  </Select>
+                </div>
               </div>
-              <div>
-                <Label>Invoice Date *</Label>
-                <Input
-                  type="date"
-                  value={invoiceDate}
-                  onChange={(e) => setInvoiceDate(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <Label>Due Date *</Label>
-                <Input
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  required
-                />
-              </div>
-              <div>
-                <Label>Template</Label>
-                <Select
+
+              <div className="pt-2 border-t border-slate-100">
+                <Label>Choose PDF Layout</Label>
+                <TemplatePicker
                   value={templateSlug}
-                  onChange={(e) => setTemplateSlug(e.target.value as TemplateSlug)}
-                >
-                  <option value="classic-blue">Classic Split</option>
-                  <option value="modern-minimal">Modern Minimal</option>
-                  <option value="executive-navy">Executive Banner</option>
-                  <option value="compact-gst">Compact GST Pro</option>
-                  <option value="creative-sidebar">Creative Accent</option>
-                </Select>
+                  accentColor={
+                    existingInvoice?.business_snapshot?.accent_color ||
+                    business.default_accent_color
+                  }
+                  onChange={setTemplateSlug}
+                />
               </div>
             </CardContent>
           </Card>
