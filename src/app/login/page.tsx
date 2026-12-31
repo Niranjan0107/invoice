@@ -34,6 +34,8 @@ function LoginForm() {
   useEffect(() => {
     if (autoDemo) {
       enterDemoMode();
+    } else {
+      document.cookie = "invoicely_demo=; path=/; max-age=0";
     }
   }, [autoDemo, enterDemoMode]);
 

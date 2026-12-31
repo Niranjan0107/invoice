@@ -37,7 +37,7 @@ export default function LandingPage() {
               Sign in
             </Link>
             <Link
-              href="/login?demo=1"
+              href="/login"
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2.5 shadow-sm transition-colors"
             >
               Launch App
