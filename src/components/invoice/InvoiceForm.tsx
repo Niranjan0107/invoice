@@ -142,9 +142,12 @@ export function InvoiceForm({
   const [taxType, setTaxType] = useState<TaxType>(
     existingInvoice?.tax_type || business.default_tax_type || "cgst_sgst"
   );
-  const [templateSlug, setTemplateSlug] = useState<TemplateSlug>(
-    existingInvoice?.template_slug || business.default_template || "classic-blue"
+  const [customTemplateSlug, setCustomTemplateSlug] = useState<TemplateSlug | null>(
+    existingInvoice?.template_slug ?? null
   );
+  const templateSlug: TemplateSlug =
+    customTemplateSlug ?? business.default_template ?? "classic-blue";
+  const setTemplateSlug = (slug: TemplateSlug) => setCustomTemplateSlug(slug);
   const [extraDiscount, setExtraDiscount] = useState(0);
   const [notes, setNotes] = useState(
     existingInvoice?.notes || "Thank you for your business!"

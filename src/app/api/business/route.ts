@@ -57,11 +57,23 @@ export async function PUT(request: Request) {
     email: parsed.data.email || null,
   };
 
-  const { data: business, error } = await supabase
+  let { data: business, error } = await supabase
     .from("businesses")
     .upsert(payload, { onConflict: "user_id" })
     .select()
     .single();
+
+  if (error && error.message.includes("default_accent_color")) {
+    const { default_accent_color: _omit, ...fallbackPayload } = payload;
+    void _omit;
+    const retry = await supabase
+      .from("businesses")
+      .upsert(fallbackPayload, { onConflict: "user_id" })
+      .select()
+      .single();
+    business = retry.data;
+    error = retry.error;
+  }
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

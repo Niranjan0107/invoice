@@ -456,7 +456,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to update invoice");
-      await refreshAll();
+      setInvoices((prev) =>
+        prev.map((inv) => (inv.id === id ? json.invoice : inv))
+      );
       return json.invoice;
     },
     [isDemo, invoices, refreshAll]
