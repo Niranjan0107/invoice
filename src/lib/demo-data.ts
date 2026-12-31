@@ -1,4 +1,4 @@
-import type { Business, Customer, Invoice } from "@/types/database";
+import type { Business, Customer, Invoice, Product } from "@/types/database";
 import { calculateInvoiceTotals } from "@/lib/invoice-math";
 
 export const DEMO_BUSINESS: Business = {
@@ -79,6 +79,57 @@ export const DEMO_CUSTOMERS: Customer[] = [
     notes: "Branding and UI projects",
     created_at: "2026-03-12T00:00:00Z",
     updated_at: "2026-03-12T00:00:00Z",
+  },
+];
+
+export const DEMO_PRODUCTS: Product[] = [
+  {
+    id: "demo-prod-1",
+    user_id: "demo-user",
+    name: "Website Development",
+    description: "Responsive Next.js Website Design & Development",
+    hsn_sac_code: "998314",
+    unit_price: 25000,
+    gst_rate: 18,
+    discount_percent: 0,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  },
+  {
+    id: "demo-prod-2",
+    user_id: "demo-user",
+    name: "SEO Services",
+    description: "Technical SEO & On-Page Search Optimization",
+    hsn_sac_code: "998314",
+    unit_price: 5000,
+    gst_rate: 18,
+    discount_percent: 0,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  },
+  {
+    id: "demo-prod-3",
+    user_id: "demo-user",
+    name: "Managed Cloud Hosting",
+    description: "Annual Managed Cloud Hosting & SSL Maintenance",
+    hsn_sac_code: "998315",
+    unit_price: 3000,
+    gst_rate: 18,
+    discount_percent: 0,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  },
+  {
+    id: "demo-prod-4",
+    user_id: "demo-user",
+    name: "Website Maintenance",
+    description: "Monthly Website Maintenance, Backups & Security Monitoring",
+    hsn_sac_code: "998316",
+    unit_price: 5000,
+    gst_rate: 18,
+    discount_percent: 0,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
   },
 ];
 

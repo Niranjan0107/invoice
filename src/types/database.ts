@@ -60,6 +60,19 @@ export interface Customer {
   updated_at: string;
 }
 
+export interface Product {
+  id: string;
+  user_id: string;
+  name: string;
+  description: string | null;
+  hsn_sac_code: string | null;
+  unit_price: number;
+  gst_rate: number;
+  discount_percent: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface BusinessSnapshot {
   business_name: string;
   logo_url?: string | null;

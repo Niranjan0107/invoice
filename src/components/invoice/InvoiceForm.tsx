@@ -55,10 +55,13 @@ export function InvoiceForm({
   const {
     business,
     customers,
+    products,
     getNextInvoiceNumber,
     createInvoice,
     updateInvoice,
   } = useAppData();
+
+  const [activeSuggestIdx, setActiveSuggestIdx] = useState<number | null>(null);
 
   const [mode, setMode] = useState<"manual" | "ai" | "voice">(initialMode);
   const [source, setSource] = useState<InvoiceSource>(
@@ -903,7 +906,7 @@ export function InvoiceForm({
                   className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1">
+                    <div className="flex-1 relative">
                       <div className="flex items-center justify-between mb-1">
                         <Label className="mb-0">Description *</Label>
                         <button
@@ -917,13 +920,79 @@ export function InvoiceForm({
                       </div>
                       <Textarea
                         value={item.description}
-                        onChange={(e) =>
-                          updateItem(idx, "description", e.target.value)
+                        onFocus={() => setActiveSuggestIdx(idx)}
+                        onBlur={() =>
+                          setTimeout(() => setActiveSuggestIdx((cur) => (cur === idx ? null : cur)), 150)
                         }
-                        placeholder="e.g. Website Development"
+                        onChange={(e) => {
+                          updateItem(idx, "description", e.target.value);
+                          setActiveSuggestIdx(idx);
+                        }}
+                        placeholder="Type to search saved items or enter description..."
                         rows={2}
                         className="bg-white"
                       />
+                      {activeSuggestIdx === idx && products.length > 0 && (() => {
+                        const q = item.description.trim().toLowerCase();
+                        const matches = products
+                          .filter(
+                            (p) =>
+                              !q ||
+                              p.name.toLowerCase().includes(q) ||
+                              (p.description && p.description.toLowerCase().includes(q)) ||
+                              (p.hsn_sac_code && p.hsn_sac_code.toLowerCase().includes(q))
+                          )
+                          .slice(0, 6);
+                        if (matches.length === 0) return null;
+                        return (
+                          <div className="absolute left-0 right-0 z-30 mt-1 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden max-h-56 overflow-y-auto">
+                            {matches.map((p) => (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  setItems((prev) =>
+                                    prev.map((it, i) =>
+                                      i === idx
+                                        ? {
+                                            ...it,
+                                            description: p.description || p.name,
+                                            hsn_sac_code: p.hsn_sac_code || "",
+                                            unit_price: Number(p.unit_price) || 0,
+                                            gst_rate: Number(p.gst_rate) ?? 18,
+                                            discount_percent: Number(p.discount_percent) || 0,
+                                          }
+                                        : it
+                                    )
+                                  );
+                                  setActiveSuggestIdx(null);
+                                }}
+                                className="w-full text-left px-3.5 py-2.5 hover:bg-blue-50/70 border-b last:border-b-0 border-slate-100 flex items-center justify-between gap-3 cursor-pointer"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-[#0F172A] truncate">
+                                    {p.name}
+                                  </div>
+                                  {p.description && (
+                                    <div className="text-[11px] text-slate-500 truncate">
+                                      {p.description}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <div className="text-xs font-bold text-[#2563EB]">
+                                    {formatCurrency(Number(p.unit_price))}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400">
+                                    GST {p.gst_rate}%
+                                  </div>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                     {items.length > 1 && (
                       <button

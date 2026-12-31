@@ -8,8 +8,14 @@ import type {
   Invoice,
   InvoicePayment,
   PaymentMethod,
+  Product,
 } from "@/types/database";
-import { DEMO_BUSINESS, DEMO_CUSTOMERS, DEMO_INVOICES } from "@/lib/demo-data";
+import {
+  DEMO_BUSINESS,
+  DEMO_CUSTOMERS,
+  DEMO_INVOICES,
+  DEMO_PRODUCTS,
+} from "@/lib/demo-data";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { calculateInvoiceTotals } from "@/lib/invoice-math";
 
@@ -19,11 +25,14 @@ interface AppDataContextValue {
   userEmail: string | null;
   business: Business;
   customers: Customer[];
+  products: Product[];
   invoices: Invoice[];
   refreshAll: () => Promise<void>;
   saveBusiness: (data: Partial<Business>) => Promise<Business>;
   saveCustomer: (data: Partial<Customer> & { id?: string }) => Promise<Customer>;
   deleteCustomer: (id: string) => Promise<void>;
+  saveProduct: (data: Partial<Product> & { id?: string }) => Promise<Product>;
+  deleteProduct: (id: string) => Promise<void>;
   createInvoice: (payload: Record<string, unknown>) => Promise<Invoice>;
   updateInvoice: (id: string, payload: Record<string, unknown>) => Promise<Invoice>;
   deleteInvoice: (id: string) => Promise<void>;
@@ -45,6 +54,7 @@ const AppDataContext = createContext<AppDataContextValue | null>(null);
 
 const LS_BIZ = "invoicely_demo_business_v1";
 const LS_CUST = "invoicely_demo_customers_v1";
+const LS_PROD = "invoicely_demo_products_v1";
 const LS_INV = "invoicely_demo_invoices_v1";
 
 function hasDemoCookie(): boolean {
@@ -59,6 +69,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [business, setBusiness] = useState<Business>(DEMO_BUSINESS);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
 
   const loadDemoData = useCallback(() => {
@@ -67,14 +78,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     try {
       const savedBiz = localStorage.getItem(LS_BIZ);
       const savedCust = localStorage.getItem(LS_CUST);
+      const savedProd = localStorage.getItem(LS_PROD);
       const savedInv = localStorage.getItem(LS_INV);
 
       setBusiness(savedBiz ? JSON.parse(savedBiz) : DEMO_BUSINESS);
       setCustomers(savedCust ? JSON.parse(savedCust) : DEMO_CUSTOMERS);
+      setProducts(savedProd ? JSON.parse(savedProd) : DEMO_PRODUCTS);
       setInvoices(savedInv ? JSON.parse(savedInv) : DEMO_INVOICES);
     } catch {
       setBusiness(DEMO_BUSINESS);
       setCustomers(DEMO_CUSTOMERS);
+      setProducts(DEMO_PRODUCTS);
       setInvoices(DEMO_INVOICES);
     }
     setLoading(false);
@@ -101,9 +115,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setIsDemo(false);
       setUserEmail(user.email || null);
 
-      const [bizRes, custRes, invRes] = await Promise.all([
+      const [bizRes, custRes, prodRes, invRes] = await Promise.all([
         fetch("/api/business"),
         fetch("/api/customers"),
+        fetch("/api/products"),
         fetch("/api/invoices"),
       ]);
 
@@ -114,6 +129,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (custRes.ok) {
         const custJson = await custRes.json();
         setCustomers(custJson.customers || []);
+      }
+      if (prodRes.ok) {
+        const prodJson = await prodRes.json();
+        setProducts(prodJson.products || []);
       }
       if (invRes.ok) {
         const invJson = await invRes.json();
@@ -241,6 +260,75 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setCustomers((prev) => prev.filter((c) => c.id !== id));
     },
     [isDemo, customers]
+  );
+
+  const saveProduct = useCallback(
+    async (data: Partial<Product> & { id?: string }): Promise<Product> => {
+      if (isDemo) {
+        const now = new Date().toISOString();
+        if (data.id) {
+          let updatedProduct!: Product;
+          const next = products.map((p) => {
+            if (p.id === data.id) {
+              updatedProduct = { ...p, ...data, updated_at: now };
+              return updatedProduct;
+            }
+            return p;
+          });
+          setProducts(next);
+          localStorage.setItem(LS_PROD, JSON.stringify(next));
+          return updatedProduct;
+        } else {
+          const created: Product = {
+            id: `demo-prod-${Date.now()}`,
+            user_id: "demo-user",
+            name: data.name || "Unnamed Item",
+            description: data.description || null,
+            hsn_sac_code: data.hsn_sac_code || null,
+            unit_price: Number(data.unit_price) || 0,
+            gst_rate: Number(data.gst_rate) ?? 18,
+            discount_percent: Number(data.discount_percent) || 0,
+            created_at: now,
+            updated_at: now,
+          };
+          const next = [created, ...products];
+          setProducts(next);
+          localStorage.setItem(LS_PROD, JSON.stringify(next));
+          return created;
+        }
+      }
+
+      const method = data.id ? "PUT" : "POST";
+      const url = data.id ? `/api/products/${data.id}` : "/api/products";
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to save product/service");
+      await refreshAll();
+      return json.product;
+    },
+    [isDemo, products, refreshAll]
+  );
+
+  const deleteProduct = useCallback(
+    async (id: string) => {
+      if (isDemo) {
+        const next = products.filter((p) => p.id !== id);
+        setProducts(next);
+        localStorage.setItem(LS_PROD, JSON.stringify(next));
+        return;
+      }
+      const res = await fetch(`/api/products/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json.error || "Failed to delete product/service");
+      }
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+    },
+    [isDemo, products]
   );
 
   const createInvoice = useCallback(
@@ -474,11 +562,14 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         userEmail,
         business,
         customers,
+        products,
         invoices,
         refreshAll,
         saveBusiness,
         saveCustomer,
         deleteCustomer,
+        saveProduct,
+        deleteProduct,
         createInvoice,
         updateInvoice,
         deleteInvoice,

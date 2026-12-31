@@ -13,6 +13,7 @@ import {
   LogOut,
   Plus,
   Home,
+  Package,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAppData } from "@/components/providers/AppDataProvider";
@@ -22,6 +23,7 @@ const DESKTOP_NAV = [
   { href: "/invoices/new", label: "Create Invoice", icon: PlusCircle },
   { href: "/invoices", label: "All Invoices", icon: FileText },
   { href: "/customers", label: "Customers", icon: Users },
+  { href: "/products", label: "Products & Services", icon: Package },
   { href: "/assistant", label: "AI Assistant", icon: Sparkles },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -132,6 +134,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 Demo
               </span>
             )}
+            <Link
+              href="/products"
+              className={cn(
+                "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors",
+                pathname.startsWith("/products")
+                  ? "bg-blue-50 text-[#2563EB] border-blue-200"
+                  : "bg-slate-50 text-slate-700 border-slate-200"
+              )}
+              title="Products & Services"
+            >
+              <Package className="h-3.5 w-3.5" />
+            </Link>
             <Link
               href="/assistant"
               className={cn(

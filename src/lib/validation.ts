@@ -40,6 +40,15 @@ export const customerSchema = z.object({
   notes: z.string().trim().max(1000).optional().nullable(),
 });
 
+export const productSchema = z.object({
+  name: z.string().trim().min(1, "Product/Service name is required").max(200),
+  description: z.string().trim().max(500).optional().nullable(),
+  hsn_sac_code: z.string().trim().max(20).optional().nullable(),
+  unit_price: z.coerce.number().min(0, "Price cannot be negative").default(0),
+  gst_rate: z.coerce.number().min(0).max(100).default(18),
+  discount_percent: z.coerce.number().min(0).max(100).default(0),
+});
+
 export const invoiceItemSchema = z.object({
   description: z.string().trim().min(1, "Item description is required").max(500),
   hsn_sac_code: z.string().trim().max(20).optional().nullable(),
